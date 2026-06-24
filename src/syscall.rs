@@ -27,16 +27,17 @@ pub enum SyscallResult {
     Unknown(u32),
 }
 
-/// Atiende el `ecall` actual según el valor de `a7`.
-pub fn handle_ecall(cpu: &mut Cpu, mem: &mut Memory) -> SyscallResult {
+/// Atiende el `ecall` actual según el valor de `a7`. La salida (print) se
+/// escribe en `out`, de modo que el REPL la mande a stdout y la TUI a un panel.
+pub fn handle_ecall(cpu: &mut Cpu, mem: &mut Memory, out: &mut dyn Write) -> SyscallResult {
     let service = cpu.reg(A7);
     let a0 = cpu.reg(A0);
 
     match service {
         1 => {
             // print integer
-            print!("{}", a0 as i32);
-            io::stdout().flush().ok();
+            write!(out, "{}", a0 as i32).ok();
+            out.flush().ok();
         }
         4 => {
             // print string (terminada en \0) cuya dirección está en a0
@@ -45,10 +46,10 @@ pub fn handle_ecall(cpu: &mut Cpu, mem: &mut Memory) -> SyscallResult {
                 if byte == 0 {
                     break;
                 }
-                print!("{}", byte as char);
+                write!(out, "{}", byte as char).ok();
                 addr = addr.wrapping_add(1);
             }
-            io::stdout().flush().ok();
+            out.flush().ok();
         }
         5 => {
             // read integer -> a0
@@ -62,8 +63,8 @@ pub fn handle_ecall(cpu: &mut Cpu, mem: &mut Memory) -> SyscallResult {
         }
         11 => {
             // print char
-            print!("{}", (a0 as u8) as char);
-            io::stdout().flush().ok();
+            write!(out, "{}", (a0 as u8) as char).ok();
+            out.flush().ok();
         }
         12 => {
             // read char -> a0
@@ -77,8 +78,8 @@ pub fn handle_ecall(cpu: &mut Cpu, mem: &mut Memory) -> SyscallResult {
         }
         34 => {
             // print hex
-            print!("0x{a0:08X}");
-            io::stdout().flush().ok();
+            write!(out, "0x{a0:08X}").ok();
+            out.flush().ok();
         }
         _ => return SyscallResult::Unknown(service),
     }

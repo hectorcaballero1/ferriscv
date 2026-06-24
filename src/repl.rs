@@ -126,7 +126,8 @@ impl Repl {
     fn do_step(&mut self) -> bool {
         match self.cpu.step(&mut self.mem) {
             StepResult::Continue => true,
-            StepResult::Ecall => match handle_ecall(&mut self.cpu, &mut self.mem) {
+            StepResult::Ecall => match handle_ecall(&mut self.cpu, &mut self.mem, &mut io::stdout())
+            {
                 SyscallResult::Continue => true,
                 SyscallResult::Exit(code) => {
                     println!("\nPrograma terminado con código {code}.");

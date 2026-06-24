@@ -56,11 +56,6 @@ impl Cpu {
         }
     }
 
-    /// Vista de solo lectura del banco completo (para inspección REPL/TUI).
-    pub fn regs(&self) -> &[u32; NUM_REGS] {
-        &self.regs
-    }
-
     /// Ejecuta una instrucción: lee la palabra en el PC, la decodifica, aplica
     /// su comportamiento y actualiza el estado.
     pub fn step(&mut self, mem: &mut Memory) -> StepResult {

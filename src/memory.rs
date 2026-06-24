@@ -46,15 +46,6 @@ impl Memory {
         }
     }
 
-    /// Tamaño en bytes de la memoria física reservada.
-    pub fn len(&self) -> usize {
-        self.data.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.data.is_empty()
-    }
-
     /// Comprueba que `[addr, addr + size)` cae dentro del rango físico.
     fn check(&self, addr: u32, size: u32) -> MemResult<usize> {
         let end = addr as u64 + size as u64;
