@@ -2,6 +2,7 @@ mod cpu;
 mod instruction;
 mod loader;
 mod memory;
+mod repl;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -10,6 +11,7 @@ use clap::Parser;
 
 use cpu::Cpu;
 use memory::Memory;
+use repl::Repl;
 
 /// Simulador del ISA RISC-V (RV32I).
 #[derive(Parser)]
@@ -35,5 +37,8 @@ fn main() -> ExitCode {
     cpu.reset(entry);
 
     println!("\"{}\" cargado a memoria.", args.programa.display());
+
+    let mut repl = Repl::new(cpu, mem, entry);
+    repl.run();
     ExitCode::SUCCESS
 }
