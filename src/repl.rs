@@ -5,8 +5,10 @@
 
 use std::io::{self, Write};
 
+use crate::asm::assemble_line;
 use crate::cpu::{Cpu, StepResult};
 use crate::disasm::disasm;
+use crate::encode::encode;
 use crate::instruction::decode;
 use crate::memory::Memory;
 use crate::syscall::{SyscallResult, handle_ecall};
@@ -65,6 +67,7 @@ impl Repl {
                 "regs" => self.cmd_regs(&args),
                 "mem" | "m" => self.cmd_mem(&args),
                 "dis" | "d" => self.cmd_dis(&args),
+                "asm" | "a" => self.cmd_asm(&args),
                 "reset" => self.cmd_reset(),
                 other => println!("Comando desconocido: '{other}'. Usa 'help'."),
             }
@@ -80,6 +83,7 @@ impl Repl {
              \x20 regs [xN ...]     muestra registros (todos si no se indican)\n\
              \x20 mem A B           muestra memoria en el rango [A, B]\n\
              \x20 dis [addr] [n]    desensambla n instrucciones desde addr (pc por defecto)\n\
+             \x20 asm A <instr>     ensambla una instrucción y la escribe en la dirección A\n\
              \x20 reset             reinicia la CPU al entry point\n\
              \x20 exit              sale del simulador"
         );
@@ -217,6 +221,26 @@ impl Repl {
                     break;
                 }
             }
+        }
+    }
+
+    /// `asm A <instr>`: ensambla una instrucción y la escribe en la dirección A.
+    fn cmd_asm(&mut self, args: &[&str]) {
+        let Some(addr) = args.first().and_then(|s| parse_u32(s)) else {
+            println!("Uso: asm <dirección> <instrucción>");
+            return;
+        };
+        let text = args[1..].join(" ");
+        match assemble_line(&text) {
+            Ok(Some(instr)) => {
+                let word = encode(instr);
+                match self.mem.write_u32(addr, word) {
+                    Ok(()) => println!("0x{addr:08X} <- {word:08X}   ({})", disasm(instr, addr)),
+                    Err(e) => println!("{e}"),
+                }
+            }
+            Ok(None) => println!("No hay instrucción que ensamblar."),
+            Err(e) => println!("Error de ensamblado: {e}"),
         }
     }
 
