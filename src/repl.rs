@@ -6,6 +6,8 @@
 use std::io::{self, BufRead, Write};
 
 use crate::cpu::{Cpu, StepResult};
+use crate::disasm::disasm;
+use crate::instruction::decode;
 use crate::memory::Memory;
 
 /// Estado del REPL: la CPU, la memoria y si el programa terminó.
@@ -57,6 +59,7 @@ impl Repl {
                 "run" | "r" => self.cmd_run(),
                 "regs" => self.cmd_regs(&args),
                 "mem" | "m" => self.cmd_mem(&args),
+                "dis" | "d" => self.cmd_dis(&args),
                 "reset" => self.cmd_reset(),
                 other => println!("Comando desconocido: '{other}'. Usa 'help'."),
             }
@@ -71,6 +74,7 @@ impl Repl {
              \x20 run               ejecuta hasta terminar o fallar\n\
              \x20 regs [xN ...]     muestra registros (todos si no se indican)\n\
              \x20 mem A B           muestra memoria en el rango [A, B]\n\
+             \x20 dis [addr] [n]    desensambla n instrucciones desde addr (pc por defecto)\n\
              \x20 reset             reinicia la CPU al entry point\n\
              \x20 exit              sale del simulador"
         );
@@ -83,7 +87,11 @@ impl Repl {
                 println!("El programa ya terminó. Usa 'reset' para reiniciar.");
                 return;
             }
-            println!("Ejecutando instrucción.");
+            let pc = self.cpu.pc;
+            match self.disasm_at(pc) {
+                Some(text) => println!("0x{pc:08X}:  {text}"),
+                None => println!("0x{pc:08X}:  (no decodificable)"),
+            }
             if !self.do_step() {
                 return;
             }
@@ -168,6 +176,34 @@ impl Repl {
                 println!("Memoria (0x{start:08X}-0x{end:08X}): {}", hex.join(" "));
             }
             Err(e) => println!("{e}"),
+        }
+    }
+
+    /// Desensambla la instrucción en `addr`, o `None` si no es decodificable.
+    fn disasm_at(&self, addr: u32) -> Option<String> {
+        let word = self.mem.read_instr(addr).ok()?;
+        let instr = decode(word).ok()?;
+        Some(disasm(instr, addr))
+    }
+
+    fn cmd_dis(&self, args: &[&str]) {
+        let addr = args.first().and_then(|s| parse_u32(s)).unwrap_or(self.cpu.pc);
+        let count = args.get(1).and_then(|s| parse_u32(s)).unwrap_or(8);
+        for k in 0..count {
+            let a = addr.wrapping_add(k * 4);
+            match self.mem.read_instr(a) {
+                Ok(word) => {
+                    let marker = if a == self.cpu.pc { "->" } else { "  " };
+                    match self.disasm_at(a) {
+                        Some(text) => println!("{marker} 0x{a:08X}:  {word:08X}   {text}"),
+                        None => println!("{marker} 0x{a:08X}:  {word:08X}   (ilegal)"),
+                    }
+                }
+                Err(e) => {
+                    println!("{e}");
+                    break;
+                }
+            }
         }
     }
 

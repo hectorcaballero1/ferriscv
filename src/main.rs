@@ -1,4 +1,5 @@
 mod cpu;
+mod disasm;
 mod instruction;
 mod loader;
 mod memory;
