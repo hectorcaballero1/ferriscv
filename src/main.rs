@@ -27,7 +27,7 @@ fn main() -> ExitCode {
     let args = Args::parse();
 
     let mut mem = Memory::new();
-    let entry = match loader::load_raw(&args.programa, &mut mem) {
+    let entry = match loader::load(&args.programa, &mut mem) {
         Ok(entry) => entry,
         Err(e) => {
             eprintln!("Error: {e}");
