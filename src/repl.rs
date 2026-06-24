@@ -3,12 +3,13 @@
 //! Permite ejecutar el programa paso a paso e inspeccionar PC, registros y
 //! memoria, siguiendo el estilo del ejemplo de la tarea.
 
-use std::io::{self, BufRead, Write};
+use std::io::{self, Write};
 
 use crate::cpu::{Cpu, StepResult};
 use crate::disasm::disasm;
 use crate::instruction::decode;
 use crate::memory::Memory;
+use crate::syscall::{SyscallResult, handle_ecall};
 
 /// Estado del REPL: la CPU, la memoria y si el programa terminó.
 pub struct Repl {
@@ -29,18 +30,22 @@ impl Repl {
     }
 
     /// Bucle principal: lee comandos hasta `exit` o EOF.
+    ///
+    /// Lee una línea fresca por iteración (sin retener el lock de stdin), para
+    /// que los `ecall` de lectura puedan tomar entrada del teclado.
     pub fn run(&mut self) {
         let stdin = io::stdin();
-        let mut lines = stdin.lock().lines();
 
         loop {
             print!("> ");
             io::stdout().flush().ok();
 
-            let line = match lines.next() {
-                Some(Ok(l)) => l,
-                _ => break, // EOF (Ctrl-D)
-            };
+            let mut line = String::new();
+            match stdin.read_line(&mut line) {
+                Ok(0) => break, // EOF (Ctrl-D)
+                Ok(_) => {}
+                Err(_) => break,
+            }
 
             let mut parts = line.split_whitespace();
             let Some(cmd) = parts.next() else {
@@ -117,11 +122,19 @@ impl Repl {
     fn do_step(&mut self) -> bool {
         match self.cpu.step(&mut self.mem) {
             StepResult::Continue => true,
-            StepResult::Ecall => {
-                // El manejo de syscalls se añade en un paso posterior.
-                println!("ecall (a7 = {}) — syscalls aún no implementadas.", self.cpu.reg(17));
-                true
-            }
+            StepResult::Ecall => match handle_ecall(&mut self.cpu, &mut self.mem) {
+                SyscallResult::Continue => true,
+                SyscallResult::Exit(code) => {
+                    println!("\nPrograma terminado con código {code}.");
+                    self.halted = true;
+                    false
+                }
+                SyscallResult::Unknown(n) => {
+                    println!("\necall desconocido (a7 = {n}).");
+                    self.halted = true;
+                    false
+                }
+            },
             StepResult::Ebreak => {
                 println!("ebreak en 0x{:08X}.", self.cpu.pc);
                 self.halted = true;

@@ -4,6 +4,7 @@ mod instruction;
 mod loader;
 mod memory;
 mod repl;
+mod syscall;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
