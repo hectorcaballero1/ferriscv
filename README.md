@@ -1,9 +1,7 @@
 # ferriscv
 
-Simulador de RISC-V (RV32I) en Rust. Carga código máquina ya compilado (binario
+Simulador de RISC-V en Rust. Carga código máquina ya compilado (binario
 crudo o ELF32) y lo ejecuta paso a paso, inspeccionando PC, registros y memoria.
-
-Tarea 4 — CS3051 Arquitectura de Computadores 2025-II.
 
 ## Qué hace
 
@@ -11,7 +9,7 @@ Tarea 4 — CS3051 Arquitectura de Computadores 2025-II.
 - Carga binarios crudos (a `0x0`) y ELF32 de RISC-V; detecta el formato solo.
 - Ejecución paso a paso o continua, con reset al entry point.
 - `ecall` estilo SPIM (imprimir, leer, exit) y desensamblador integrado.
-- Dos interfaces: REPL de texto y TUI. El programa se puede cambiar en caliente.
+- Dos interfaces: REPL de texto y TUI.
 
 Deja los programas compilados (`.bin`/`.elf`, p. ej. exportados de CPUlator) en
 `programs/` y aparecerán en el selector de la TUI.
@@ -19,16 +17,10 @@ Deja los programas compilados (`.bin`/`.elf`, p. ej. exportados de CPUlator) en
 ## Uso
 
 ```sh
-cargo run -- programa.bin          # REPL
-cargo run -- --tui                 # TUI (arranca vacío, cargas después)
-cargo run -- programa.bin --tui    # TUI con un programa
-```
-
-O instálalo para llamarlo desde cualquier sitio:
-
-```sh
-cargo install --path .
-ferriscv programa.bin --tui
+# REPL
+cargo run --      
+# TUI
+cargo run -- --tui 
 ```
 
 ## REPL
@@ -45,8 +37,6 @@ ferriscv programa.bin --tui
 | `reset` | reinicia la CPU al entry point |
 | `help` / `exit` | ayuda / salir |
 
-Las direcciones aceptan decimal o hex (`0x...`).
-
 ## TUI
 
 | Tecla | Acción |
@@ -57,5 +47,5 @@ Las direcciones aceptan decimal o hex (`0x...`).
 | `o` | abrir otro programa (lista `programs/` o ruta manual) |
 | `g` | ir a una dirección de memoria |
 | `↑` / `↓` | desplazar memoria (`Shift`: rápido) |
-| `h` / `?` | ayuda |
+| `h` | ayuda |
 | `Ctrl-C` | salir |
