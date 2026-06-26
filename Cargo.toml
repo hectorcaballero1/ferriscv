@@ -1,9 +1,10 @@
 [package]
-name = "ristc-v"
+name = "ferriscv"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
 clap = { version = "4.6.1", features = ["derive"] }
 crossterm = "0.29.0"
+ferris-says = "0.3.2"
 ratatui = "0.30.2"

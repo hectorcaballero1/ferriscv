@@ -81,7 +81,7 @@ impl Tui {
             mem,
             entry,
             output: String::new(),
-            status: "Pulsa h para ver la ayuda.".into(),
+            status: "Pulsa h para ver los controles.".into(),
             // Arranca el panel de memoria en el código (entry point): 0x0 para
             // binarios crudos, e_entry para ELF.
             mem_base: entry,
@@ -171,7 +171,7 @@ impl Tui {
                 self.overlay = Overlay::Open(OpenState::new());
                 self.running = false;
             }
-            KeyCode::Char('h') | KeyCode::Char('?') => {
+            KeyCode::Char('h') => {
                 self.overlay = Overlay::Help;
                 self.running = false;
             }
@@ -487,7 +487,7 @@ impl Tui {
             help_line("o", "abrir / cargar otro programa"),
             help_line("g", "ir a una dirección de memoria"),
             help_line("↑ / ↓", "desplazar la memoria (Shift: rápido)"),
-            help_line("h / ?", "mostrar u ocultar esta ayuda"),
+            help_line("h", "mostrar u ocultar esta ayuda"),
             help_line("Ctrl-C", "salir del simulador"),
             Line::from(""),
             Line::from(Span::styled(
@@ -506,7 +506,14 @@ impl Tui {
 
     fn draw_output(&self, f: &mut Frame, area: Rect) {
         let block = Block::default().borders(Borders::ALL).title(" Salida ");
-        f.render_widget(Paragraph::new(self.output.as_str()).block(block), area);
+        // Mientras no haya salida, dejamos el panel vacío; cuando el programa
+        // imprime algo (vía ecall), Ferris lo dice dentro de su bocadillo.
+        let text = if self.output.is_empty() {
+            String::new()
+        } else {
+            crate::ferris::say(&self.output)
+        };
+        f.render_widget(Paragraph::new(text).block(block), area);
     }
 
     fn draw_status(&self, f: &mut Frame, area: Rect) {

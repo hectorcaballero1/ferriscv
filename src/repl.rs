@@ -38,6 +38,8 @@ impl Repl {
     pub fn run(&mut self) {
         let stdin = io::stdin();
 
+        print!("{}", crate::ferris::say("escribe 'help' para ver los comandos"));
+
         loop {
             print!("> ");
             io::stdout().flush().ok();
@@ -57,7 +59,7 @@ impl Repl {
 
             match cmd {
                 "exit" | "quit" | "q" => {
-                    println!("See you next time...");
+                    print!("{}", crate::ferris::say("See you next time..."));
                     break;
                 }
                 "help" | "h" => self.cmd_help(),

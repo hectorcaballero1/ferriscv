@@ -1,5 +1,6 @@
 mod cpu;
 mod disasm;
+mod ferris;
 mod instruction;
 mod loader;
 mod memory;
@@ -19,7 +20,7 @@ use tui::Tui;
 
 /// Simulador del ISA RISC-V (RV32I).
 #[derive(Parser)]
-#[command(name = "ristc-v", about = "Simulador de RISC-V (RV32I)")]
+#[command(name = "ferriscv", about = "Simulador de RISC-V (RV32I)")]
 struct Args {
     /// Archivo del programa a cargar (binario crudo o ELF). Opcional: se puede
     /// arrancar vacío y cargar un programa luego (`load` en el REPL, `o` en la TUI).
