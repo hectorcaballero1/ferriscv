@@ -144,8 +144,7 @@ fn funct7(w: u32) -> u32 {
 }
 
 // --- Reconstrucción de immediates (con extensión de signo) ---
-// Estos layouts los fija el estándar RISC-V. Públicos para reusarlos en el
-// ensamblador (encode).
+// Estos layouts los fija el estándar RISC-V.
 
 /// Inmediato formato I: bits [31:20], con signo.
 pub fn imm_i(w: u32) -> i32 {

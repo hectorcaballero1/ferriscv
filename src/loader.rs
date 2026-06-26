@@ -43,6 +43,14 @@ impl From<std::io::Error> for LoadError {
     }
 }
 
+/// Carga un programa en una memoria nueva (limpia) y devuelve `(memoria, entry)`.
+/// Útil para cambiar de programa en caliente desde el REPL o la TUI.
+pub fn load_program(path: &Path) -> Result<(Memory, u32), LoadError> {
+    let mut mem = Memory::new();
+    let entry = load(path, &mut mem)?;
+    Ok((mem, entry))
+}
+
 /// Carga un programa detectando el formato (ELF o binario crudo).
 /// Devuelve el *entry point* (PC inicial).
 pub fn load(path: &Path, mem: &mut Memory) -> Result<u32, LoadError> {

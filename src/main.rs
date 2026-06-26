@@ -1,7 +1,5 @@
-mod asm;
 mod cpu;
 mod disasm;
-mod encode;
 mod instruction;
 mod loader;
 mod memory;
@@ -23,8 +21,9 @@ use tui::Tui;
 #[derive(Parser)]
 #[command(name = "ristc-v", about = "Simulador de RISC-V (RV32I)")]
 struct Args {
-    /// Archivo del programa a cargar (binario crudo o ELF).
-    programa: PathBuf,
+    /// Archivo del programa a cargar (binario crudo o ELF). Opcional: se puede
+    /// arrancar vacío y cargar un programa luego (`load` en el REPL, `o` en la TUI).
+    programa: Option<PathBuf>,
     /// Lanza la interfaz gráfica (TUI) en vez del REPL de texto.
     #[arg(long)]
     tui: bool,
@@ -33,13 +32,17 @@ struct Args {
 fn main() -> ExitCode {
     let args = Args::parse();
 
-    let mut mem = Memory::new();
-    let entry = match loader::load(&args.programa, &mut mem) {
-        Ok(entry) => entry,
-        Err(e) => {
-            eprintln!("Error: {e}");
-            return ExitCode::FAILURE;
-        }
+    // Si se indicó un programa lo cargamos; si no, arrancamos con memoria vacía
+    // (entry = 0x0) para cargar algo después desde la interfaz.
+    let (mem, entry) = match &args.programa {
+        Some(path) => match loader::load_program(path) {
+            Ok(loaded) => loaded,
+            Err(e) => {
+                eprintln!("Error: {e}");
+                return ExitCode::FAILURE;
+            }
+        },
+        None => (Memory::new(), 0),
     };
 
     let mut cpu = Cpu::new();
@@ -51,7 +54,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     } else {
-        println!("\"{}\" cargado a memoria.", args.programa.display());
+        match &args.programa {
+            Some(path) => println!("\"{}\" cargado a memoria.", path.display()),
+            None => println!("Sin programa cargado. Usa 'load <archivo>' para cargar uno."),
+        }
         Repl::new(cpu, mem, entry).run();
     }
     ExitCode::SUCCESS

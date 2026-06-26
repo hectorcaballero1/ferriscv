@@ -15,6 +15,8 @@ pub enum StepResult {
     Ecall,
     /// Se ejecutó un `ebreak`.
     Ebreak,
+    /// El programa saltó a sí mismo (`j .`): convención bare-metal de "terminó".
+    InfiniteLoop,
     /// La palabra en el PC no es una instrucción válida.
     IllegalInstruction(u32),
     /// Acceso a memoria fuera de rango en la dirección dada.
@@ -67,7 +69,10 @@ impl Cpu {
             Ok(i) => i,
             Err(_) => return StepResult::IllegalInstruction(word),
         };
+        let pc_before = self.pc;
         match self.execute(instr, mem) {
+            // Si el PC no avanzó, la instrucción saltó a sí misma (`j .`): fin.
+            Ok(StepResult::Continue) if self.pc == pc_before => StepResult::InfiniteLoop,
             Ok(result) => result,
             Err(fault_addr) => StepResult::MemFault(fault_addr),
         }

@@ -4,12 +4,12 @@
 //! memoria, siguiendo el estilo del ejemplo de la tarea.
 
 use std::io::{self, Write};
+use std::path::Path;
 
-use crate::asm::assemble_line;
 use crate::cpu::{Cpu, StepResult};
 use crate::disasm::disasm;
-use crate::encode::encode;
 use crate::instruction::decode;
+use crate::loader;
 use crate::memory::Memory;
 use crate::syscall::{SyscallResult, handle_ecall};
 
@@ -67,7 +67,7 @@ impl Repl {
                 "regs" => self.cmd_regs(&args),
                 "mem" | "m" => self.cmd_mem(&args),
                 "dis" | "d" => self.cmd_dis(&args),
-                "asm" | "a" => self.cmd_asm(&args),
+                "load" | "l" => self.cmd_load(&args),
                 "reset" => self.cmd_reset(),
                 other => println!("Comando desconocido: '{other}'. Usa 'help'."),
             }
@@ -83,7 +83,7 @@ impl Repl {
              \x20 regs [xN ...]     muestra registros (todos si no se indican)\n\
              \x20 mem A B           muestra memoria en el rango [A, B]\n\
              \x20 dis [addr] [n]    desensambla n instrucciones desde addr (pc por defecto)\n\
-             \x20 asm A <instr>     ensambla una instrucción y la escribe en la dirección A\n\
+             \x20 load <archivo>    carga otro programa (binario crudo o ELF) y reinicia\n\
              \x20 reset             reinicia la CPU al entry point\n\
              \x20 exit              sale del simulador"
         );
@@ -142,6 +142,11 @@ impl Repl {
             },
             StepResult::Ebreak => {
                 println!("ebreak en 0x{:08X}.", self.cpu.pc);
+                self.halted = true;
+                false
+            }
+            StepResult::InfiniteLoop => {
+                println!("Programa terminado (bucle infinito en 0x{:08X}).", self.cpu.pc);
                 self.halted = true;
                 false
             }
@@ -225,23 +230,21 @@ impl Repl {
         }
     }
 
-    /// `asm A <instr>`: ensambla una instrucción y la escribe en la dirección A.
-    fn cmd_asm(&mut self, args: &[&str]) {
-        let Some(addr) = args.first().and_then(|s| parse_u32(s)) else {
-            println!("Uso: asm <dirección> <instrucción>");
+    /// `load <archivo>`: carga otro programa en memoria limpia y reinicia la CPU.
+    fn cmd_load(&mut self, args: &[&str]) {
+        let Some(path) = args.first() else {
+            println!("Uso: load <archivo>");
             return;
         };
-        let text = args[1..].join(" ");
-        match assemble_line(&text) {
-            Ok(Some(instr)) => {
-                let word = encode(instr);
-                match self.mem.write_u32(addr, word) {
-                    Ok(()) => println!("0x{addr:08X} <- {word:08X}   ({})", disasm(instr, addr)),
-                    Err(e) => println!("{e}"),
-                }
+        match loader::load_program(Path::new(path)) {
+            Ok((mem, entry)) => {
+                self.mem = mem;
+                self.entry = entry;
+                self.cpu.reset(entry);
+                self.halted = false;
+                println!("\"{path}\" cargado a memoria. pc = 0x{entry:08X}");
             }
-            Ok(None) => println!("No hay instrucción que ensamblar."),
-            Err(e) => println!("Error de ensamblado: {e}"),
+            Err(e) => println!("Error al cargar: {e}"),
         }
     }
 
