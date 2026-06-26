@@ -31,8 +31,18 @@ enum Overlay {
     Goto(String),
     /// Selector de programa: lista de `programs/` + campo de ruta manual.
     Open(OpenState),
+    /// El programa pidió entrada por `ecall`; capturamos lo tecleado.
+    /// `resume` recuerda si veníamos en ejecución continua para reanudarla.
+    Input { kind: InputKind, buf: String, resume: bool },
     /// Ventana de ayuda con los atajos de teclado.
     Help,
+}
+
+/// Tipo de lectura que un `ecall` solicitó (read_int / read_char).
+#[derive(Clone, Copy)]
+enum InputKind {
+    Int,
+    Char,
 }
 
 /// Estado del selector de programa a cargar.
@@ -131,6 +141,7 @@ impl Tui {
         match &mut self.overlay {
             Overlay::Goto(_) => return self.handle_goto(key),
             Overlay::Open(_) => return self.handle_open(key),
+            Overlay::Input { .. } => return self.handle_input(key),
             // La ayuda se cierra con cualquier tecla.
             Overlay::Help => {
                 self.overlay = Overlay::None;
@@ -246,6 +257,33 @@ impl Tui {
         false
     }
 
+    /// Entrada del overlay de lectura (`ecall` read_int/read_char).
+    fn handle_input(&mut self, key: crossterm::event::KeyEvent) -> bool {
+        let Overlay::Input { kind, buf, resume } = &mut self.overlay else {
+            return false;
+        };
+        let (kind, resume) = (*kind, *resume);
+        match key.code {
+            KeyCode::Enter => {
+                let text = std::mem::take(buf);
+                self.submit_input(kind, &text, resume);
+            }
+            // Cancelar deja a0 = 0 y continúa.
+            KeyCode::Esc => self.submit_input(kind, "", resume),
+            KeyCode::Backspace => {
+                buf.pop();
+            }
+            KeyCode::Char(c) => match kind {
+                // read_int acepta dígitos y un signo inicial.
+                InputKind::Int if c.is_ascii_digit() || (c == '-' && buf.is_empty()) => buf.push(c),
+                InputKind::Char => buf.push(c),
+                _ => {}
+            },
+            _ => {}
+        }
+        false
+    }
+
     /// Carga un programa nuevo (binario crudo o ELF) en memoria limpia y reinicia.
     fn load_file(&mut self, path: &str) {
         if path.is_empty() {
@@ -286,6 +324,19 @@ impl Tui {
         match self.cpu.step(&mut self.mem) {
             StepResult::Continue => true,
             StepResult::Ecall => {
+                // Las lecturas se atienden con un overlay en la barra de estado,
+                // nunca con stdin: en raw mode bloquearía el bucle (y Ctrl-C).
+                match self.cpu.reg(17) {
+                    5 => {
+                        self.begin_input(InputKind::Int);
+                        return false;
+                    }
+                    12 => {
+                        self.begin_input(InputKind::Char);
+                        return false;
+                    }
+                    _ => {}
+                }
                 let mut buf: Vec<u8> = Vec::new();
                 let r = handle_ecall(&mut self.cpu, &mut self.mem, &mut buf);
                 self.output.push_str(&String::from_utf8_lossy(&buf));
@@ -324,6 +375,26 @@ impl Tui {
         self.halted = true;
         self.running = false;
         self.status = msg;
+    }
+
+    /// Entra en modo entrada: el programa pidió un valor por `ecall`.
+    fn begin_input(&mut self, kind: InputKind) {
+        let resume = self.running;
+        self.running = false;
+        self.overlay = Overlay::Input { kind, buf: String::new(), resume };
+    }
+
+    /// Escribe el valor tecleado en `a0` y cierra el modo entrada. El PC ya
+    /// avanzó tras el `ecall`, así que la ejecución sigue en la próxima instr.
+    fn submit_input(&mut self, kind: InputKind, text: &str, resume: bool) {
+        let value = match kind {
+            InputKind::Int => text.trim().parse::<i32>().unwrap_or(0) as u32,
+            InputKind::Char => text.chars().next().map_or(0, |c| c as u32),
+        };
+        self.cpu.set_reg(10, value); // a0
+        self.overlay = Overlay::None;
+        self.running = resume; // reanuda si veníamos corriendo
+        self.status = format!("Entrada: a0 = {value} (0x{value:08X})");
     }
 
     fn reset(&mut self) {
@@ -373,8 +444,40 @@ impl Tui {
         match &self.overlay {
             Overlay::Help => self.draw_help(f),
             Overlay::Open(st) => self.draw_open(f, st),
+            Overlay::Input { kind, buf, .. } => self.draw_input(f, *kind, buf),
             _ => {}
         }
+    }
+
+    /// Ventana flotante donde se teclea la entrada que pidió un `ecall`.
+    fn draw_input(&self, f: &mut Frame, kind: InputKind, buf: &str) {
+        let titulo = match kind {
+            InputKind::Int => "El programa pide un entero:",
+            InputKind::Char => "El programa pide un carácter:",
+        };
+        let lines = vec![
+            Line::from(Span::styled(titulo, Style::default().fg(Color::White))),
+            Line::from(""),
+            Line::from(vec![
+                Span::raw("  > "),
+                Span::styled(
+                    format!("{buf}_"),
+                    Style::default().fg(Color::Black).bg(Color::Cyan).add_modifier(Modifier::BOLD),
+                ),
+            ]),
+            Line::from(""),
+            Line::from(Span::styled(
+                "Enter: aceptar · Esc: cancelar (a0 = 0)",
+                Style::default().fg(Color::DarkGray),
+            )),
+        ];
+        let area = centered_rect(f.area(), 46, lines.len() as u16 + 2);
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .title(" Entrada ")
+            .style(Style::default().bg(Color::Black));
+        f.render_widget(Clear, area);
+        f.render_widget(Paragraph::new(lines).block(block), area);
     }
 
     /// Ventana flotante para elegir el programa a cargar.
